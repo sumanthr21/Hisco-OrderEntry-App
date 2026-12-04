@@ -45,10 +45,13 @@ if GH_OK and st.button("Load latest master from GitHub"):
     with st.spinner("Downloading master..."):
         st.session_state["master"] = gh_sync.download_master(secret("GITHUB_REPO"), MASTER_PATH, secret("GITHUB_TOKEN"), BRANCH)
         st.session_state.pop("plan", None)
+        st.session_state.pop("plan_sig", None)
 up = st.file_uploader("...or upload the master workbook", type="xlsx", key="master_up")
-if up is not None:
+if up is not None and st.session_state.get("master_up_id") != up.file_id:   # only when a NEW file is chosen
     st.session_state["master"] = up.getvalue()
+    st.session_state["master_up_id"] = up.file_id
     st.session_state.pop("plan", None)
+    st.session_state.pop("plan_sig", None)
 
 master = st.session_state.get("master")
 if not master:
@@ -63,7 +66,7 @@ if not eods:
     st.stop()
 
 sig = hashlib.md5(master[:4096] + len(master).to_bytes(8, "big") + b"".join(f.getvalue() for f in eods)).hexdigest()
-if st.session_state.get("plan_sig") != sig:
+if st.session_state.get("plan_sig") != sig or "plan" not in st.session_state:
     tmp = tempfile.mkdtemp()
     mpath = os.path.join(tmp, "master.xlsx")
     open(mpath, "wb").write(master)
